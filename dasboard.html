@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Türkiye Canlı Uçuş Radarı | SkyTrack</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Font Awesome 6 (ücretsiz ikonlar için) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #f4f7fc;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: #1a2b4c;
+    }
+
+    /* NAVBAR */
+    .navbar {
+      background: white;
+      padding: 0 32px;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 20px rgba(0, 20, 50, 0.04);
+      border-bottom: 1px solid rgba(0, 87, 184, 0.08);
+      z-index: 10;
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .radar-icon {
+      font-size: 28px;
+      color: #0057b8;
+      background: linear-gradient(135deg, #e8f0fe 0%, #d4e3fc 100%);
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      box-shadow: 0 6px 14px rgba(0, 87, 184, 0.15);
+    }
+
+    .logo-text {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      color: #0a2540;
+    }
+    .logo-text span {
+      color: #0057b8;
+      font-weight: 700;
+    }
+
+    .navbar-status {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .live-badge {
+      background: #e9f2fa;
+      padding: 6px 16px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #0057b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f0f6ff;
+      border: 1px solid #b8d1f5;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      background: #00c853;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 8px #00c853;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* KPI CARDS */
+    .kpi-container {
+      display: flex;
+      gap: 20px;
+      padding: 20px 32px;
+      background: transparent;
+    }
+
+    .kpi-card {
+      background: white;
+      flex: 1;
+      border-radius: 20px;
+      padding: 18px 24px;
+      box-shadow: 0 10px 25px -8px rgba(0, 32, 64, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+      border: 1px solid rgba(0, 87, 184, 0.06);
+      backdrop-filter: blur(2px);
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 30px -12px rgba(0, 87, 184, 0.15);
+      border-color: rgba(0, 87, 184, 0.2);
+    }
+
+    .kpi-info h4 {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #4a5b6e;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .kpi-number {
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: #0a2540;
+      line-height: 1;
+    }
+
+    .kpi-icon {
+      font-size: 2.2rem;
+      color: #0057b8;
+      background: #f0f7ff;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+    }
+
+    /* MAIN LAYOUT */
+    .main-content {
+      display: flex;
+      flex: 1;
+      padding: 0 32px 24px 32px;
+      gap: 20px;
+      overflow: hidden;
+    }
+
+    /* SOL LİSTE PANELİ */
+    .plane-list-panel {
+      width: 30%;
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 12px 30px rgba(0, 20, 40, 0.06);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid rgba(0, 87, 184, 0.05);
+    }
+
+    .panel-header {
+      padding: 18px 20px;
+      font-weight: 600;
+      font-size: 1rem;
+      color: #0a2540;
+      border-bottom: 1px solid #edf2f9;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.2px;
+    }
+
+    .plane-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: #b8cef0 #f0f4fc;
+    }
+
+    .plane-list::-webkit-scrollbar {
+      width: 5px;
+    }
+    .plane-list::-webkit-scrollbar-track {
+      background: #f0f4fc;
+    }
+    .plane-list::-webkit-scrollbar-thumb {
+      background: #b8cef0;
+      border-radius: 10px;
+    }
+
+    .plane-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 12px;
+      margin-bottom: 8px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid #eef3fa;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+
+    .plane-item:hover {
+      background: #f8fbff;
+      border-color: #0057b8;
+      box-shadow: 0 8px 18px rgba(0, 87, 184, 0.08);
+      transform: scale(1.01);
+    }
+
+    .plane-item.active {
+      background: #e3f0ff;
+      border-color: #0057b8;
+      box-shadow: 0 0 0 2px rgba(0, 87, 184, 0.2);
+    }
+
+    .plane-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .plane-code {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #0a2540;
+    }
+
+    .plane-country {
+      font-size: 0.75rem;
+      color: #4a627a;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .metrics {
+      text-align: right;
+    }
+    .speed {
+      font-weight: 650;
+      color: #0057b8;
+      font-size: 0.9rem;
+    }
+    .height {
+      font-size: 0.75rem;
+      color: #34597e;
+    }
+
+    /* HARİTA PANELİ */
+    .map-panel {
+      width: 70%;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0, 20, 40, 0.08);
+      border: 1px solid rgba(0, 87, 184, 0.08);
+      position: relative;
+      background: #dce8f5;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    /* Özel uçak popup stilleri */
+    .leaflet-popup-content-wrapper {
+      border-radius: 18px;
+      box-shadow: 0 20px 35px rgba(0, 30, 70, 0.2);
+      border: 1px solid rgba(0,87,184,0.15);
+      padding: 0;
+    }
+    .leaflet-popup-content {
+      margin: 12px 16px;
+      font-family: 'Inter', sans-serif;
+      color: #0a2540;
+    }
+    .popup-plane {
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+      color: #0057b8;
+    }
+    .popup-detail {
+      display: flex;
+      gap: 20px;
+      margin: 8px 0;
+    }
+
+    @media (max-width: 850px) {
+      .main-content {
+        flex-direction: column;
+      }
+      .plane-list-panel, .map-panel {
+        width: 100%;
+        height: 45%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="logo-area">
+      <div class="radar-icon">
+        <i class="fas fa-satellite-dish"></i>
+      </div>
+      <div class="logo-text">Türkiye <span>Canlı Uçuş Radarı</span></div>
+    </div>
+    <div class="navbar-status">
+      <div class="live-badge">
+        <span class="live-dot"></span> CANLI VERİ
+      </div>
+      <div style="color:#4a627a; font-size:0.9rem;"><i class="far fa-clock"></i> Güncelleme: <span id="updateTime">--:--:--</span></div>
+    </div>
+  </nav>
+
+  <!-- KPI Kartları -->
+  <div class="kpi-container">
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <h4>Takip Edilen Uçak</h4>
+        <div class="kpi-number" id="planeCount">0</div>
+      </div>
+      <div class="kpi-icon"><i class="fas fa-plane"></i></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <h4>Ortalama Hız</h4>
+        <div class="kpi-number"><span id="avgSpeed">0</span> <span style="font-size:1rem;">km/s</span></div>
+      </div>
+      <div class="kpi-icon"><i class="fas fa-tachometer-alt"></i></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <h4>Ortalama Yükseklik</h4>
+        <div class="kpi-number"><span id="avgHeight">0</span> <span style="font-size:1rem;">m</span></div>
+      </div>
+      <div class="kpi-icon"><i class="fas fa-mountain"></i></div>
+    </div>
+  </div>
+
+  <!-- Ana içerik: Liste + Harita -->
+  <div class="main-content">
+    <!-- Sol Uçak Listesi -->
+    <div class="plane-list-panel">
+      <div class="panel-header">
+        <i class="fas fa-list-ul" style="color:#0057b8;"></i> Aktif Uçuşlar
+      </div>
+      <div id="planeListContainer" class="plane-list">
+        <!-- JS ile doldurulacak -->
+      </div>
+    </div>
+
+    <!-- Sağ Harita -->
+    <div class="map-panel">
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function() {
+      // ---------- DEĞİŞKENLER ----------
+      let map;
+      let planeMarkers = [];        // Marker objelerini tutar
+      let planePolylines = [];     // Polylines objeleri
+      let currentPlaneData = [];
+      
+      // DOM elementleri
+      const planeListContainer = document.getElementById('planeListContainer');
+      const planeCountEl = document.getElementById('planeCount');
+      const avgSpeedEl = document.getElementById('avgSpeed');
+      const avgHeightEl = document.getElementById('avgHeight');
+      const updateTimeEl = document.getElementById('updateTime');
+
+      // ---------- HARİTA BAŞLATMA ----------
+      function initMap() {
+        map = L.map('map', {
+          center: [39.0, 35.0],
+          zoom: 5,
+          zoomControl: true,
+          fadeAnimation: true,
+          attributionControl: true
+        });
+
+        // OpenStreetMap katmanı (ücretsiz)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 18,
+        }).addTo(map);
+
+        // Harita yüklendikten sonra veriyi işle
+        setTimeout(() => {
+          map.invalidateSize();
+        }, 100);
+      }
+
+      // ---------- UÇAK LİSTESİNİ OLUŞTUR VE OLAYLARI BAĞLA ----------
+      function renderPlaneList() {
+        if (!planeListContainer) return;
+        planeListContainer.innerHTML = '';
+
+        currentPlaneData.forEach((plane, index) => {
+          const itemDiv = document.createElement('div');
+          itemDiv.className = 'plane-item';
+          itemDiv.dataset.planeCode = plane.plane_code;
+          itemDiv.dataset.index = index;
+          
+          itemDiv.innerHTML = `
+            <div class="plane-info">
+              <span class="plane-code">${plane.plane_code}</span>
+              <span class="plane-country"><i class="fas fa-flag" style="font-size:0.7rem;"></i> ${plane.country}</span>
+            </div>
+            <div class="metrics">
+              <div class="speed"><i class="fas fa-gauge-high"></i> ${plane.speed} km/s</div>
+              <div class="height"><i class="fas fa-arrow-up"></i> ${plane.height} m</div>
+            </div>
+          `;
+          
+          // Tıklama olayı: haritada ilgili uçağa odaklan ve popup aç
+          itemDiv.addEventListener('click', (e) => {
+            const clickedCode = plane.plane_code;
+            // listede aktif class yönetimi
+            document.querySelectorAll('.plane-item').forEach(el => el.classList.remove('active'));
+            itemDiv.classList.add('active');
+            
+            // Haritada ilgili marker'ı bul ve tıkla simülasyonu
+            const marker = planeMarkers.find(m => m.options.planeCode === clickedCode);
+            if (marker && map) {
+              map.setView(marker.getLatLng(), 8, { animate: true, duration: 0.8 });
+              marker.openPopup();
+            }
+          });
+          
+          planeListContainer.appendChild(itemDiv);
+        });
+      }
+
+      // ---------- KPI GÜNCELLEME ----------
+      function updateKPIs() {
+        const count = currentPlaneData.length;
+        const totalSpeed = currentPlaneData.reduce((acc, p) => acc + p.speed, 0);
+        const totalHeight = currentPlaneData.reduce((acc, p) => acc + p.height, 0);
+        const avgSpd = count ? Math.round(totalSpeed / count) : 0;
+        const avgHgt = count ? Math.round(totalHeight / count) : 0;
+
+        planeCountEl.textContent = count;
+        avgSpeedEl.textContent = avgSpd;
+        avgHeightEl.textContent = avgHgt;
+
+        const now = new Date();
+        updateTimeEl.textContent = now.toLocaleTimeString('tr-TR', { hour12: false });
+      }
+
+      // ---------- HARİTAYA UÇAKLARI VE ROTALARI ÇİZ ----------
+      function drawPlanesOnMap() {
+        // Önceki marker ve çizgileri temizle
+        if (planeMarkers.length) {
+          planeMarkers.forEach(marker => map.removeLayer(marker));
+          planeMarkers = [];
+        }
+        if (planePolylines.length) {
+          planePolylines.forEach(line => map.removeLayer(line));
+          planePolylines = [];
+        }
+
+        // Özel uçak iconu (modern, mavi ton)
+        const planeIcon = L.divIcon({
+          html: `<i class="fas fa-plane" style="font-size: 22px; color: #0057b8; transform: rotate(45deg); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));"></i>`,
+          className: 'custom-plane-icon',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -15]
+        });
+
+        currentPlaneData.forEach((plane) => {
+          // Rota çizgisi (Polyline) - mavi tonlarında
+          if (plane.history && plane.history.length > 1) {
+            const polyline = L.polyline(plane.history, {
+              color: '#0057b8',
+              weight: 3.5,
+              opacity: 0.8,
+              dashArray: '6, 8',
+              lineCap: 'round',
+              className: 'flight-path'
+            }).addTo(map);
+            
+            // Çizgiye hafif gölge efekti için ikinci bir çizgi ekleyebiliriz (opsiyonel)
+            planePolylines.push(polyline);
+          }
+
+          // Marker oluştur
+          const marker = L.marker(plane.current_pos, {
+            icon: planeIcon,
+            planeCode: plane.plane_code,
+            riseOnHover: true
+          }).addTo(map);
+
+          // Popup içeriği
+          const popupContent = `
+            <div style="font-family: Inter, sans-serif;">
+              <div class="popup-plane"><i class="fas fa-plane" style="color:#0057b8;"></i> ${plane.plane_code}</div>
+              <div class="popup-detail">
+                <div><strong>Hız:</strong> ${plane.speed} km/s</div>
+                <div><strong>Yükseklik:</strong> ${plane.height} m</div>
+              </div>
+              <div style="font-size:0.8rem; color:#4a627a;"><i class="fas fa-globe"></i> ${plane.country}</div>
+            </div>
+          `;
+          marker.bindPopup(popupContent, { offset: [0, -10] });
+
+          // Marker tıklama olayı: listede de aktif yap
+          marker.on('click', function() {
+            const code = this.options.planeCode;
+            document.querySelectorAll('.plane-item').forEach(el => {
+              if (el.dataset.planeCode === code) {
+                el.classList.add('active');
+                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              } else {
+                el.classList.remove('active');
+              }
+            });
+          });
+
+          planeMarkers.push(marker);
+        });
+      }
+
+      // ---------- TÜM ARAYÜZÜ YENİLE ----------
+      function refreshAll() {
+        renderPlaneList();
+        updateKPIs();
+        drawPlanesOnMap();
+      }
+
+      // ---------- VERİ TABANINDAN GERÇEK VERİLERİ ÇEK ----------
+      async function fetchFlightData() {
+        try {
+          const response = await fetch('http://localhost:5000/api/ucaklar');
+          if (!response.ok) throw new Error("Sunucuya ulaşılamadı.");
+          
+          const data = await response.json();
+          currentPlaneData = data;
+          refreshAll();
+        } catch (error) {
+          console.error("Uçuş verileri alınırken hata oluştu:", error);
+        }
+      }
+
+      // Başlangıç çalıştırma
+      initMap();
+      
+      // Harita hazır olduğunda API'den verileri çek (kısa gecikme ile)
+      setTimeout(() => {
+        fetchFlightData();
+      }, 300);
+
+      // API'den her 15 saniyede bir verileri güncelle
+      setInterval(fetchFlightData, 15000);
+
+      // Pencere yeniden boyutlandığında harita düzeltmesi
+      window.addEventListener('resize', () => {
+        if (map) map.invalidateSize();
+      });
+
+      // İlk yüklemede harita bazen tam boyutlanmaz, ek kontrol
+      window.addEventListener('load', () => {
+        if (map) map.invalidateSize();
+        fetchFlightData();
+      });
+
+    })();
+  </script>
+</body>
+</html>
